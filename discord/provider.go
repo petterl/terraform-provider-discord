@@ -49,6 +49,7 @@ func Provider(version string) func() *schema.Provider {
 				"discord_message":                         resourceDiscordMessage(),
 				"discord_thread":                          resourceDiscordThread(),
 				"discord_guild_sticker":                   resourceDiscordGuildSticker(),
+				"discord_rules_channel":                   resourceDiscordRulesChannel(),
 				"discord_system_channel":                  resourceDiscordSystemChannel(),
 				"discord_webhook":                         resourceDiscordWebhook(),
 				"discord_server_onboarding":               resourceDiscordServerOnboarding(),
