@@ -9,7 +9,7 @@ import (
 )
 
 // Note: the test server (DISCORD_TEST_SERVER_ID) must have the Community
-// feature enabled, otherwise Discord rejects rules_channel_id.
+// feature enabled, otherwise the resource refuses to set the channel.
 func TestAccResourceDiscordRulesChannel(t *testing.T) {
 	testServerID := os.Getenv("DISCORD_TEST_SERVER_ID")
 	if testServerID == "" {

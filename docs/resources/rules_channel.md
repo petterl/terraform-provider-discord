@@ -29,9 +29,19 @@ resource "discord_rules_channel" "rules" {
 
 ### Required
 
-- `rules_channel_id` (String) The ID of the channel that will be used as the rules channel.
+- `rules_channel_id` (String) The ID of the channel to use as the rules channel.
 - `server_id` (String) The ID of the server to set the rules channel for.
 
 ### Read-Only
 
 - `id` (String) The ID of the server.
+
+## Import
+
+Import is supported using the following syntax:
+
+The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
+
+```shell
+terraform import discord_rules_channel.rules "<server id>"
+```
