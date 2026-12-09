@@ -511,7 +511,11 @@ func customizeAutoModRuleDiff(_ context.Context, d *schema.ResourceDiff, _ inter
 				return fmt.Errorf("actions[%d]: type 1 (BLOCK_MESSAGE) only accepts metadata.custom_message", i)
 			}
 		case automodActionSendAlertMessage:
-			if channelID == "" {
+			// An unknown value reads as "" here. A channel created in the same
+			// apply has no id until then, and refusing that would make a rule
+			// alerting to a new channel impossible to plan; the check runs
+			// again once the value is known.
+			if channelID == "" && d.NewValueKnown(fmt.Sprintf("actions.%d.metadata.0.channel_id", i)) {
 				return fmt.Errorf("actions[%d]: type 2 (SEND_ALERT_MESSAGE) requires metadata.channel_id", i)
 			}
 			if customMessage != "" || duration > 0 {

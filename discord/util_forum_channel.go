@@ -158,6 +158,13 @@ func flattenForumDefaultEmoji(e *forumDefaultEmoji) []interface{} {
 
 // applyForumChannelPatch PATCHes the channel with forum-specific fields. Only
 // fields that have user-configured values (or were just cleared) are sent.
+//
+// The response is read back into state. Discord assigns tag IDs, and without
+// the read-back `available_tags[*].id` stays "" until the next refresh, so a
+// discord_thread created in the same apply sends `applied_tags = [""]` and
+// Discord rejects it with 50035 "Value \"\" is not snowflake". That happens on
+// every apply that creates a forum, or adds a tag, together with a thread
+// using it.
 func applyForumChannelPatch(ctx context.Context, client *discordgo.Session, channelID string, d *schema.ResourceData, includeUnset bool) error {
 	patch, hasAny, err := buildForumChannelPatch(d, includeUnset)
 	if err != nil {
@@ -167,8 +174,11 @@ func applyForumChannelPatch(ctx context.Context, client *discordgo.Session, chan
 		return nil
 	}
 	endpoint := discordgo.EndpointChannel(channelID)
-	_, err = client.RequestWithBucketID("PATCH", endpoint, patch, endpoint, discordgo.WithContext(ctx))
-	return err
+	body, err := client.RequestWithBucketID("PATCH", endpoint, patch, endpoint, discordgo.WithContext(ctx))
+	if err != nil {
+		return err
+	}
+	return readForumChannelFields(body, d)
 }
 
 // readForumChannelFields writes forum-specific fields from a raw channel object
