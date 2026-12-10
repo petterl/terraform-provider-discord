@@ -51,47 +51,37 @@ func resourceDiscordSystemChannel() *schema.Resource {
 	}
 }
 
-func resourceSystemChannelCreate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	var diags diag.Diagnostics
+// The system channel is written as raw JSON: discordgo's GuildParams drops a
+// zero system_channel_flags and an empty system_channel_id (omitempty), so
+// neither "no suppressed messages" nor "no system channel" could be sent.
+func editSystemChannel(ctx context.Context, m interface{}, serverId string, params map[string]interface{}) diag.Diagnostics {
 	client := m.(*Context).Session
+	endpoint := discordgo.EndpointGuild(serverId)
+	if _, err := client.RequestWithBucketID("PATCH", endpoint, params, endpoint, discordgo.WithContext(ctx)); err != nil {
+		return diag.Errorf("Failed to edit server %s: %s", serverId, err.Error())
+	}
+	return nil
+}
 
+func resourceSystemChannelCreate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
 	serverId := d.Get("server_id").(string)
 
-	server, err := client.Guild(serverId, discordgo.WithContext(ctx))
-	if err != nil {
-		return diag.Errorf("Failed to find server: %s", err.Error())
+	params := map[string]interface{}{"system_channel_id": d.Get("system_channel_id").(string)}
+	if flags, ok := configuredInt(d, "system_channel_flags"); ok {
+		params["system_channel_flags"] = flags
 	}
-
-	systemChannelId := server.SystemChannelID
-	if v, ok := d.GetOk("system_channel_id"); ok {
-		systemChannelId = v.(string)
-
-	} else {
-		return diag.Errorf("Failed to parse system channel id")
-	}
-
-	params := &discordgo.GuildParams{
-		SystemChannelID: systemChannelId,
-	}
-	if v, ok := d.GetOk("system_channel_flags"); ok {
-		params.SystemChannelFlags = discordgo.SystemChannelFlag(v.(int))
-	}
-
-	if _, err := client.GuildEdit(serverId, params, discordgo.WithContext(ctx)); err != nil {
-		return diag.Errorf("Failed to edit server: %s", err.Error())
+	if diags := editSystemChannel(ctx, m, serverId, params); diags.HasError() {
+		return diags
 	}
 
 	d.SetId(serverId)
-
-	return diags
+	return resourceSystemChannelRead(ctx, d, m)
 }
 
 func resourceSystemChannelRead(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	var diags diag.Diagnostics
 	client := m.(*Context).Session
 
 	serverId := d.Id()
-
 	server, err := client.Guild(serverId, discordgo.WithContext(ctx))
 	if err != nil {
 		return diag.Errorf("Error fetching server: %s", err.Error())
@@ -101,53 +91,25 @@ func resourceSystemChannelRead(ctx context.Context, d *schema.ResourceData, m in
 	d.Set("system_channel_id", server.SystemChannelID)
 	d.Set("system_channel_flags", int(server.SystemChannelFlags))
 
-	return diags
+	return nil
 }
 
 func resourceSystemChannelUpdate(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	var diags diag.Diagnostics
-	client := m.(*Context).Session
-
-	serverId := d.Get("server_id").(string)
-	_, err := client.Guild(serverId, discordgo.WithContext(ctx))
-
-	if err != nil {
-		return diag.Errorf("Error fetching server: %s", err.Error())
-	}
-
-	params := &discordgo.GuildParams{}
-	edit := false
-
+	params := map[string]interface{}{}
 	if d.HasChange("system_channel_id") {
-		params.SystemChannelID = d.Get("system_channel_id").(string)
-		edit = true
+		params["system_channel_id"] = d.Get("system_channel_id").(string)
 	}
-
-	if d.HasChange("system_channel_flags") {
-		params.SystemChannelFlags = discordgo.SystemChannelFlag(d.Get("system_channel_flags").(int))
-		edit = true
+	if flags, ok := configuredInt(d, "system_channel_flags"); ok && d.HasChange("system_channel_flags") {
+		params["system_channel_flags"] = flags
 	}
-
-	if edit {
-		if _, err := client.GuildEdit(serverId, params, discordgo.WithContext(ctx)); err != nil {
-			return diag.Errorf("Failed to edit server: %s", err.Error())
+	if len(params) > 0 {
+		if diags := editSystemChannel(ctx, m, d.Id(), params); diags.HasError() {
+			return diags
 		}
 	}
-
-	return diags
+	return resourceSystemChannelRead(ctx, d, m)
 }
 
 func resourceSystemChannelDelete(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
-	var diags diag.Diagnostics
-	client := m.(*Context).Session
-
-	serverID := d.Get("server_id").(string)
-
-	if _, err := client.GuildEdit(serverID, &discordgo.GuildParams{
-		SystemChannelID: "",
-	}, discordgo.WithContext(ctx)); err != nil {
-		return diag.Errorf("Failed to edit server: %s: %s", serverID, err.Error())
-	}
-
-	return diags
+	return editSystemChannel(ctx, m, d.Get("server_id").(string), map[string]interface{}{"system_channel_id": nil})
 }

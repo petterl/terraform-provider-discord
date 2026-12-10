@@ -51,6 +51,8 @@ func Provider(version string) func() *schema.Provider {
 				"discord_guild_sticker":                   resourceDiscordGuildSticker(),
 				"discord_rules_channel":                   resourceDiscordRulesChannel(),
 				"discord_public_updates_channel":          resourceDiscordPublicUpdatesChannel(),
+				"discord_safety_alerts_channel":           resourceDiscordSafetyAlertsChannel(),
+				"discord_emoji":                           resourceDiscordEmoji(),
 				"discord_system_channel":                  resourceDiscordSystemChannel(),
 				"discord_webhook":                         resourceDiscordWebhook(),
 				"discord_server_onboarding":               resourceDiscordServerOnboarding(),

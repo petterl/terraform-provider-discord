@@ -3,12 +3,12 @@
 page_title: "discord_server Resource - discord"
 subcategory: ""
 description: |-
-  A resource to create a server.
+  Creates a new server owned by the bot, and deletes it on destroy. Discord restricts which bots may create servers. To manage a server that already exists, use discord_managed_server.
 ---
 
 # discord_server (Resource)
 
-A resource to create a server.
+Creates a new server owned by the bot, and deletes it on destroy. Discord restricts which bots may create servers. To manage a server that already exists, use `discord_managed_server`.
 
 ## Example Usage
 
@@ -36,6 +36,7 @@ resource "discord_server" "my_server" {
 - `icon_data_uri` (String) Data URI of an image to set the server icon to. Overrides `icon_url`.
 - `icon_url` (String) Remote URL to set the icon of the server to.
 - `owner_id` (String) Owner ID of the server. Setting this will transfer ownership.
+- `preferred_locale` (String) Preferred locale of a Community server, such as `sv-SE` or `en-US`: the language Discord uses for notices from Discord and in Server Discovery. Discord defaults to `en-US`.
 - `region` (String) Region of the server.
 - `splash_data_uri` (String) Data URI of an image to set the splash image of the server to. Overrides `splash_url`
 - `splash_url` (String) Remote URL to set the splash image of the server to.

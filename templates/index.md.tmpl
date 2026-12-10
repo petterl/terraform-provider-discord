@@ -7,9 +7,11 @@ description: |-
 
 # {{.ProviderShortName}} Provider
 
-This is a fork of [Chaotic-Logic/terraform-provider-discord](https://github.com/Chaotic-Logic/terraform-provider-discord).
+Manage a Discord server as code: channels, roles, permissions, Community settings, AutoMod rules, emoji, webhooks and more.
 
-The Discord provider is used to interact with the Discord API. It requires proper credentials before it can be used.
+The provider authenticates with a bot token from the [Discord Developer Portal](https://discord.com/developers/applications). The bot must be a member of the server and have the permissions the managed resources need. Only `discord_application_command_permissions` needs more: an OAuth2 `client_id` and `secret`, because Discord does not let a bot token write command permissions.
+
+This provider is a fork of [Lucky3028/terraform-provider-discord](https://github.com/Lucky3028/terraform-provider-discord), which is a fork of [Chaotic-Logic/terraform-provider-discord](https://github.com/Chaotic-Logic/terraform-provider-discord).
 
 Use the navigation on the left to read more about the resources and data sources.
 
