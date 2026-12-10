@@ -72,14 +72,12 @@ func buildForumChannelPatch(d *schema.ResourceData, includeUnset bool) (forumCha
 		hasAny = true
 	}
 
-	if v, ok := d.GetOk("default_sort_order"); ok {
-		sortOrder := v.(int)
+	if sortOrder, ok := configuredInt(d, "default_sort_order"); ok {
 		patch.DefaultSortOrder = &sortOrder
 		hasAny = true
 	}
 
-	if v, ok := d.GetOk("default_forum_layout"); ok {
-		layout := v.(int)
+	if layout, ok := configuredInt(d, "default_forum_layout"); ok {
 		patch.DefaultForumLayout = &layout
 		hasAny = true
 	}

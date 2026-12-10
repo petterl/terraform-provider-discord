@@ -108,6 +108,13 @@ func baseServerSchema() map[string]*schema.Schema {
 			Optional:    true,
 			Description: "Description of the server.",
 		},
+		"preferred_locale": {
+			Type:     schema.TypeString,
+			Optional: true,
+			Computed: true,
+			Description: "Preferred locale of a Community server, such as `sv-SE` or `en-US`: the language " +
+				"Discord uses for notices from Discord and in Server Discovery. Discord defaults to `en-US`.",
+		},
 		"owner_id": {
 			Type:        schema.TypeString,
 			Optional:    true,
@@ -215,8 +222,9 @@ func resourceDiscordServer() *schema.Resource {
 			StateContext: schema.ImportStatePassthroughContext,
 		},
 
-		Description: "A resource to create a server.",
-		Schema:      serverSchema(),
+		Description: "Creates a new server owned by the bot, and deletes it on destroy. Discord restricts which bots may " +
+			"create servers. To manage a server that already exists, use `discord_managed_server`.",
+		Schema: serverSchema(),
 	}
 }
 
@@ -230,8 +238,9 @@ func resourceDiscordManagedServer() *schema.Resource {
 			StateContext: schema.ImportStatePassthroughContext,
 		},
 
-		Description: "A resource to create a server.",
-		Schema:      managedServerSchema(),
+		Description: "Manages the settings of a server that already exists, such as one the bot has been invited to. " +
+			"Destroying the resource leaves the server and its settings as they are.",
+		Schema: managedServerSchema(),
 	}
 }
 
@@ -349,7 +358,13 @@ func resourceServerManagedCreate(ctx context.Context, d *schema.ResourceData, m 
 
 	d.SetId(serverId)
 
-	return diags
+	// Apply the configured settings now. Every configured attribute counts as
+	// changed on create, so the update sends them all; without this a new
+	// discord_managed_server reached Discord only on the next apply.
+	if diags = append(diags, resourceServerUpdate(ctx, d, m)...); diags.HasError() {
+		return diags
+	}
+	return append(diags, resourceServerRead(ctx, d, m)...)
 }
 
 func resourceServerRead(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
@@ -368,6 +383,7 @@ func resourceServerRead(ctx context.Context, d *schema.ResourceData, m interface
 	d.Set("icon_hash", server.Icon)
 	d.Set("splash_hash", server.Splash)
 	d.Set("description", server.Description)
+	d.Set("preferred_locale", server.PreferredLocale)
 	d.Set("verification_level", server.VerificationLevel)
 	d.Set("default_message_notifications", server.DefaultMessageNotifications)
 	d.Set("explicit_content_filter", server.ExplicitContentFilter)
@@ -461,6 +477,10 @@ func resourceServerUpdate(ctx context.Context, d *schema.ResourceData, m interfa
 	}
 	if d.HasChange("region") {
 		guildParams.Region = d.Get("region").(string)
+		edit = true
+	}
+	if d.HasChange("preferred_locale") && d.Get("preferred_locale").(string) != "" {
+		guildParams.PreferredLocale = discordgo.Locale(d.Get("preferred_locale").(string))
 		edit = true
 	}
 

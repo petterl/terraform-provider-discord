@@ -1,6 +1,7 @@
 package discord
 
 import (
+	"encoding/json"
 	"slices"
 
 	"github.com/bwmarrin/discordgo"
@@ -13,19 +14,54 @@ import (
 // communityChannelSetting describes one of the channel settings that only a
 // Community-enabled server has, such as the rules channel or the community
 // updates channel.
+//
+// The setting is read and written as raw JSON rather than through discordgo's
+// Guild and GuildParams, because discordgo has no field for some of them
+// (safety_alerts_channel_id).
 type communityChannelSetting struct {
 	// resourceType is the Terraform resource type, used in log messages.
 	resourceType string
-	// attribute is the schema attribute holding the channel ID.
+	// attribute is the schema attribute holding the channel ID. It is also the
+	// field's name in Discord's guild object.
 	attribute string
 	// label is a human-readable name of the setting, used in messages.
 	label string
 	// description is the resource description shown in the docs.
 	description string
-	// get reads the channel ID from a guild.
-	get func(*discordgo.Guild) string
-	// set puts the channel ID into a Modify Guild request.
-	set func(*discordgo.GuildParams, string)
+	// clearable says whether Discord lets the setting be unset. The rules and
+	// community updates channels must stay set on a Community server; the
+	// safety alerts channel may be null.
+	clearable bool
+}
+
+// communityGuild is the part of a guild object the Community channel settings
+// need: the features, and every field by name.
+type communityGuild struct {
+	ID       string
+	Features []string
+	Fields   map[string]json.RawMessage
+}
+
+func fetchCommunityGuild(ctx context.Context, client *discordgo.Session, serverId string) (communityGuild, error) {
+	endpoint := discordgo.EndpointGuild(serverId)
+	body, err := client.RequestWithBucketID("GET", endpoint, nil, endpoint, discordgo.WithContext(ctx))
+	if err != nil {
+		return communityGuild{}, err
+	}
+	var g communityGuild
+	if err := json.Unmarshal(body, &g.Fields); err != nil {
+		return communityGuild{}, err
+	}
+	json.Unmarshal(g.Fields["id"], &g.ID)
+	json.Unmarshal(g.Fields["features"], &g.Features)
+	return g, nil
+}
+
+// channelID reads a channel field, which is null when the setting is unset.
+func (g communityGuild) channelID(field string) string {
+	var id string
+	json.Unmarshal(g.Fields[field], &id)
+	return id
 }
 
 func resourceDiscordCommunityChannel(s communityChannelSetting) *schema.Resource {
@@ -50,6 +86,15 @@ func resourceDiscordCommunityChannel(s communityChannelSetting) *schema.Resource
 			return communityChannelRead(ctx, d, m, s)
 		},
 		DeleteContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+			if s.clearable {
+				client := m.(*Context).Session
+				endpoint := discordgo.EndpointGuild(d.Id())
+				params := map[string]interface{}{s.attribute: nil}
+				if _, err := client.RequestWithBucketID("PATCH", endpoint, params, endpoint, discordgo.WithContext(ctx)); err != nil {
+					return diag.Errorf("Failed to unset the %s of server %s: %s", s.label, d.Id(), err.Error())
+				}
+				return nil
+			}
 			// A Community server must keep this channel set, so it cannot be unset.
 			// Removing the resource only stops Terraform from managing the setting.
 			tflog.Warn(ctx, s.resourceType+": a Community server's "+s.label+" cannot be unset; "+
@@ -86,11 +131,11 @@ func resourceDiscordCommunityChannel(s communityChannelSetting) *schema.Resource
 func setCommunityChannel(ctx context.Context, m interface{}, s communityChannelSetting, serverId, channelId string) diag.Diagnostics {
 	client := m.(*Context).Session
 
-	server, err := client.Guild(serverId, discordgo.WithContext(ctx))
+	server, err := fetchCommunityGuild(ctx, client, serverId)
 	if err != nil {
 		return diag.Errorf("Failed to fetch server %s: %s", serverId, err.Error())
 	}
-	if !slices.Contains(server.Features, discordgo.GuildFeatureCommunity) {
+	if !slices.Contains(server.Features, string(discordgo.GuildFeatureCommunity)) {
 		return diag.Errorf("Server %s does not have the Community feature enabled; "+
 			"only a Community server has a %s.", serverId, s.label)
 	}
@@ -100,9 +145,12 @@ func setCommunityChannel(ctx context.Context, m interface{}, s communityChannelS
 	// server's whole set of mutable features, so send the current set back
 	// unchanged rather than only COMMUNITY: a shorter list would switch other
 	// features off, such as paused invites.
-	params := &discordgo.GuildParams{Features: server.Features}
-	s.set(params, channelId)
-	if _, err := client.GuildEdit(serverId, params, discordgo.WithContext(ctx)); err != nil {
+	params := map[string]interface{}{
+		"features":  server.Features,
+		s.attribute: channelId,
+	}
+	endpoint := discordgo.EndpointGuild(serverId)
+	if _, err := client.RequestWithBucketID("PATCH", endpoint, params, endpoint, discordgo.WithContext(ctx)); err != nil {
 		return diag.Errorf("Failed to set the %s of server %s: %s", s.label, serverId, err.Error())
 	}
 
@@ -112,13 +160,13 @@ func setCommunityChannel(ctx context.Context, m interface{}, s communityChannelS
 func communityChannelRead(ctx context.Context, d *schema.ResourceData, m interface{}, s communityChannelSetting) diag.Diagnostics {
 	client := m.(*Context).Session
 
-	server, err := client.Guild(d.Id(), discordgo.WithContext(ctx))
+	server, err := fetchCommunityGuild(ctx, client, d.Id())
 	if err != nil {
 		return diag.Errorf("Failed to fetch server %s: %s", d.Id(), err.Error())
 	}
 
 	d.Set("server_id", server.ID)
-	d.Set(s.attribute, s.get(server))
+	d.Set(s.attribute, server.channelID(s.attribute))
 
 	return nil
 }

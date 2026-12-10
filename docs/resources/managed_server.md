@@ -3,18 +3,19 @@
 page_title: "discord_managed_server Resource - discord"
 subcategory: ""
 description: |-
-  A resource to create a server.
+  Manages the settings of a server that already exists, such as one the bot has been invited to. Destroying the resource leaves the server and its settings as they are.
 ---
 
 # discord_managed_server (Resource)
 
-A resource to create a server.
+Manages the settings of a server that already exists, such as one the bot has been invited to. Destroying the resource leaves the server and its settings as they are.
 
 ## Example Usage
 
 ```terraform
 resource "discord_managed_server" "my_server" {
-  server_id = "my-server-id"
+  server_id        = "my-server-id"
+  preferred_locale = "sv-SE"
 }
 ```
 
@@ -36,6 +37,7 @@ resource "discord_managed_server" "my_server" {
 - `icon_url` (String) Remote URL to set the icon of the server to.
 - `name` (String) Name of the server.
 - `owner_id` (String) Owner ID of the server. Setting this will transfer ownership.
+- `preferred_locale` (String) Preferred locale of a Community server, such as `sv-SE` or `en-US`: the language Discord uses for notices from Discord and in Server Discovery. Discord defaults to `en-US`.
 - `region` (String) Region of the server.
 - `splash_data_uri` (String) Data URI of an image to set the splash image of the server to. Overrides `splash_url`
 - `splash_url` (String) Remote URL to set the splash image of the server to.
